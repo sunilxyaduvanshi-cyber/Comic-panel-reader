@@ -62,6 +62,17 @@ header{width:min(1064px,calc(100% - 36px));margin:0 auto;padding:26px 0 6px;box-
 .nv{position:absolute;top:50%;transform:translateY(-50%);width:44px;height:64px;border:0;border-radius:10px;background:rgba(0,0,0,.5);color:#fff;font-size:28px;cursor:pointer;opacity:0;transition:opacity .2s}
 #pv{left:10px}#nx{right:10px}
 @media (hover:hover){#rd:hover .nv{opacity:.7}.nv:hover{opacity:1!important}}
+#ed{position:absolute;touch-action:none}
+.eb{position:absolute;border:solid #ffcc3c;box-sizing:border-box;background:rgba(255,204,60,.12)}
+.eb.sel{border-color:#ff3c3c;background:rgba(255,60,60,.16)}
+.eb i{position:absolute;left:0;top:0;background:#ffcc3c;color:#000;font-weight:700;font-style:normal}
+.eb u{position:absolute;right:0;bottom:0;background:#ffcc3c;opacity:.9}
+#rd.ed #stage{bottom:84px}
+#rd.ed .nv{display:none}
+#etb{position:absolute;left:0;right:0;bottom:0;padding:10px 10px calc(env(safe-area-inset-bottom,0px) + 10px);background:rgba(0,0,0,.88);display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;z-index:3}
+#etb button{background:#2a2a2a;color:#fff;border:0;border-radius:8px;padding:10px 13px;font-size:14px;cursor:pointer}
+#etb #ed_ok{background:var(--ac)}
+#ehint{font-size:12px;color:#ccc;flex:1;min-width:150px}
 </style>
 </head>
 <body>
@@ -72,8 +83,8 @@ header{width:min(1064px,calc(100% - 36px));margin:0 auto;padding:26px 0 6px;box-
 <div id="list"></div>
 
 <div id="rd" hidden>
-  <div id="stage"><img id="pg" alt=""><div class="mk"></div><div class="mk"></div><div class="mk"></div><div class="mk"></div></div>
-  <div id="top"><button id="back">←</button><span id="ttl"></span><span id="pos"></span><button id="fs">⛶</button><button id="mn">⚙</button><div id="menu" hidden><button id="gv"></button><button id="ov"></button><button id="dir"></button><button id="ai" hidden></button></div></div><button class="nv" id="pv">‹</button><button class="nv" id="nx">›</button>
+  <div id="stage"><img id="pg" alt=""><div class="mk"></div><div class="mk"></div><div class="mk"></div><div class="mk"></div><div id="ed" hidden></div></div>
+  <div id="top"><button id="back">←</button><span id="ttl"></span><span id="pos"></span><button id="fs">⛶</button><button id="mn">⚙</button><div id="menu" hidden><button id="gv"></button><button id="ov"></button><button id="dir"></button><button id="ai" hidden></button><button id="edb">✎ Panels edit</button></div></div><button class="nv" id="pv">‹</button><button class="nv" id="nx">›</button><div id="etb" hidden><span id="ehint"></span><div><button id="ed_ok">✓ Save</button> <button id="ed_del">🗑</button> <button id="ed_ord">1·2·3</button> <button id="ed_auto">Auto</button> <button id="ed_x">✕</button></div></div>
   <div id="load" hidden>Load ho raha hai…</div>
 </div>
 <div id="toast" hidden></div>
@@ -323,12 +334,22 @@ async function go(i,p){
   const u=await pageUrl(i);
   if(img.dataset.i!==String(i)){img.src=u;img.dataset.i=String(i);try{await img.decode()}catch(e){}}
   idx=i;tempOv=false;img.style.width=img.naturalWidth+'px';
-  const ua=useAI(),key=i+(S.rtl?'r':'l')+(ua?'a':'j');
+  const man=cur&&cur.ed&&cur.ed[i],ua=!man&&useAI(),key=man?i+'m':i+(S.rtl?'r':'l')+(ua?'a':'j');
+  if(man&&!pc[key])pc[key]=man.map(a=>({x:a[0],y:a[1],w:a[2],h:a[3]}));
   if(!pc[key]){let a=null;if(ua){a=aiPanels(await aiDetect(i));if(!a&&!aiWarned){aiWarned=true;toast('AI se panel nahi mile, normal detection use ho rahi hai.')}else if(a&&!aiOkShown){aiOkShown=true;toast('AI panel detection chal raha hai.')}}pc[key]=a||detect(img)}
   panels=pc[key];
   const[lo,hi]=rng();pi=p==='last'?hi:Math.max(lo,Math.min(p||0,hi));
   view(false);busy(false);save();
-  if(i+1<pgs.length)pageUrl(i+1).catch(()=>{});
+  warm(i+1);
+}
+async function warm(j){
+  if(j>=pgs.length||useAI()||(cur&&cur.ed&&cur.ed[j]))return;
+  const key=j+(S.rtl?'r':'l')+'j';if(pc[key])return;
+  try{
+    const im=new Image();im.src=await pageUrl(j);await im.decode();
+    await new Promise(r=>setTimeout(r,80));
+    if(!pc[key]&&idx===j-1)pc[key]=detect(im);
+  }catch(e){}
 }
 const rng=()=>(S.gv&&S.ov)?[-1,panels.length]:[0,panels.length-1];
 function view(anim){
@@ -337,6 +358,7 @@ function view(anim){
   const r={x:x0,y:y0,w:x1-x0,h:y1-y0};
   const vw=stage.clientWidth,vh=stage.clientHeight,s=Math.min(vw/r.w,vh/r.h)*.97;
   V={tx:vw/2-(r.x+r.w/2)*s,ty:vh/2-(r.y+r.h/2)*s,s:s};
+  if(edOn)edRender();
   const T='.5s cubic-bezier(.4,0,.2,1)';
   img.style.transition=anim?'transform '+T:'none';
   const hx=(vw-r.w*s)/2,hy=(vh-r.h*s)/2,hw=r.w*s,hh=r.h*s,B=6000;
@@ -373,7 +395,7 @@ if(!FSE.requestFullscreen)$('#fs').hidden=true;
 $('#fs').onclick=()=>{try{document.fullscreenElement?document.exitFullscreen():FSE.requestFullscreen()}catch(e){}};
 let sx=0,sy=0,st=0;
 stage.addEventListener('pointerdown',e=>{sx=e.clientX;sy=e.clientY;st=Date.now()});
-stage.addEventListener('pointerup',e=>{
+stage.addEventListener('pointerup',e=>{if(edOn)return;
   const dx=e.clientX-sx,dy=e.clientY-sy;
   if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)){step((dx<0)!==S.rtl?1:-1);return}
   if(Math.abs(dx)<12&&Math.abs(dy)<12&&Date.now()-st<500){
@@ -407,6 +429,65 @@ function aiPanels(j){
   }
   return out.length>=2?orderRects(out):null;
 }
+let edOn=false,sel=-1,seqMode=false,seqList=[],drag=null;
+const ED=$('#ed'),HINT='Khali jagah par drag karke panel banao. Box ko khinch ke hilao, kone (neeche-right) se bada-chhota karo.';
+const toN=e=>({x:(e.clientX-V.tx)/V.s,y:(e.clientY-V.ty)/V.s});
+function edRender(){
+  ED.innerHTML='';
+  const nw=img.naturalWidth,nh=img.naturalHeight,u=1/V.s;
+  ED.style.cssText='position:absolute;left:0;top:0;transform-origin:0 0;width:'+nw+'px;height:'+nh+'px;transform:translate('+V.tx+'px,'+V.ty+'px) scale('+V.s+')';
+  panels.forEach((r,i)=>{
+    const b=document.createElement('div');b.className='eb'+(i===sel?' sel':'');b.dataset.i=i;
+    b.style.cssText='left:'+r.x+'px;top:'+r.y+'px;width:'+r.w+'px;height:'+r.h+'px;border-width:'+3*u+'px';
+    const n=document.createElement('i');n.textContent=seqMode?(seqList.includes(i)?seqList.indexOf(i)+1:'?'):i+1;
+    n.style.cssText='font-size:'+22*u+'px;padding:'+3*u+'px '+9*u+'px';
+    const h=document.createElement('u');h.style.cssText='width:'+30*u+'px;height:'+30*u+'px';
+    b.append(n,h);ED.append(b);
+  });
+}
+function edStart(){
+  const nw=img.naturalWidth,nh=img.naturalHeight;
+  const whole=panels.length===1&&panels[0].w*panels[0].h>.85*nw*nh;
+  panels=whole?[]:panels.map(r=>({...r}));
+  edOn=true;sel=-1;seqMode=false;tempOv=true;
+  $('#rd').classList.add('ed');ED.hidden=false;$('#etb').hidden=false;$('#top').classList.add('h');$('#ehint').textContent=HINT;
+  view(false);
+}
+function edDone(sv){
+  if(sv){cur.ed=cur.ed||{};if(panels.length)cur.ed[idx]=panels.map(r=>[Math.round(r.x),Math.round(r.y),Math.round(r.w),Math.round(r.h)]);else delete cur.ed[idx];delete pc[idx+'m'];putMeta(cur);toast(panels.length?'Is page ke panels save ho gaye.':'Manual panels hata diye.')}
+  edOn=false;seqMode=false;sel=-1;ED.hidden=true;$('#etb').hidden=true;$('#rd').classList.remove('ed');$('#top').classList.remove('h');tempOv=false;
+  go(idx,0);
+}
+ED.addEventListener('pointerdown',e=>{
+  if(!edOn)return;
+  const p=toN(e),bx=e.target.closest('.eb');
+  try{ED.setPointerCapture(e.pointerId)}catch(x){}
+  if(seqMode){if(bx){const i=+bx.dataset.i;if(!seqList.includes(i))seqList.push(i);
+    if(seqList.length===panels.length){const o=seqList.map(k=>panels[k]);panels.splice(0,panels.length,...o);seqMode=false;seqList=[];$('#ehint').textContent=HINT}}edRender();return}
+  if(bx){const i=+bx.dataset.i;sel=i;drag={m:e.target.tagName==='U'?'rs':'mv',i,x:p.x,y:p.y,o:{...panels[i]}}}
+  else{panels.push({x:p.x,y:p.y,w:1,h:1});sel=panels.length-1;drag={m:'new',i:sel,x:p.x,y:p.y,o:{}}}
+  edRender();
+});
+ED.addEventListener('pointermove',e=>{
+  if(!drag)return;
+  const p=toN(e),r=panels[drag.i],nw=img.naturalWidth,nh=img.naturalHeight,dx=p.x-drag.x,dy=p.y-drag.y;
+  if(drag.m==='mv'){r.x=Math.max(0,Math.min(nw-r.w,drag.o.x+dx));r.y=Math.max(0,Math.min(nh-r.h,drag.o.y+dy))}
+  else if(drag.m==='rs'){r.w=Math.max(40,Math.min(nw-r.x,drag.o.w+dx));r.h=Math.max(40,Math.min(nh-r.y,drag.o.h+dy))}
+  else{r.x=Math.max(0,Math.min(drag.x,p.x));r.y=Math.max(0,Math.min(drag.y,p.y));r.w=Math.min(nw-r.x,Math.abs(dx));r.h=Math.min(nh-r.y,Math.abs(dy))}
+  edRender();
+});
+ED.addEventListener('pointerup',()=>{
+  if(!drag)return;
+  const r=panels[drag.i];
+  if(drag.m==='new'&&(r.w<img.naturalWidth*.04||r.h<img.naturalHeight*.03)){panels.splice(drag.i,1);sel=-1}
+  drag=null;edRender();
+});
+$('#edb').onclick=()=>{$('#menu').hidden=true;edStart()};
+$('#ed_ok').onclick=()=>edDone(true);
+$('#ed_x').onclick=()=>edDone(false);
+$('#ed_del').onclick=()=>{if(sel>=0){panels.splice(sel,1);sel=-1;edRender()}else toast('Pehle koi box chuno.')};
+$('#ed_ord').onclick=()=>{seqMode=!seqMode;seqList=[];$('#ehint').textContent=seqMode?'Ab boxes ko padhne ke kram me ek ek karke tap karo.':HINT;edRender()};
+$('#ed_auto').onclick=()=>{if(cur&&cur.ed){delete cur.ed[idx];putMeta(cur)}delete pc[idx+'m'];edDone(false);toast('Is page par auto detection wapas.')};
 const iou=(a,b)=>{const x=Math.max(0,Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x)),y=Math.max(0,Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y)),i=x*y;return i/(a.w*a.h+b.w*b.h-i)};
 function orderRects(a){let rem=a.slice().sort((p,q)=>p.y-q.y||p.x-q.x);const res=[];while(rem.length){const f=rem[0],row=rem.filter(r=>r.y<f.y+f.h*.4);row.sort((p,q)=>S.rtl?q.x-p.x:p.x-q.x);res.push(...row);rem=rem.filter(r=>!row.includes(r))}return res}
 function regionAt(nx,ny){
@@ -462,7 +543,7 @@ function dbl(X,Y){
   pi=k;tempOv=false;view(true);save();
 }
 addEventListener('keydown',e=>{
-  if($('#rd').hidden)return;
+  if($('#rd').hidden||edOn)return;
   if(e.key==='ArrowRight')step(S.rtl?-1:1);
   else if(e.key==='ArrowLeft')step(S.rtl?1:-1);
   else if(e.key==='Escape')closeR();
@@ -473,7 +554,7 @@ addEventListener('keydown',e=>{
 });
 addEventListener('resize',()=>{if(!$('#rd').hidden&&panels.length)view(false)});
 let wl=0;
-stage.addEventListener('wheel',e=>{e.preventDefault();const n=Date.now();if(n-wl<450)return;wl=n;step(e.deltaY>0?1:-1)},{passive:false});
+stage.addEventListener('wheel',e=>{e.preventDefault();if(edOn)return;const n=Date.now();if(n-wl<450)return;wl=n;step(e.deltaY>0?1:-1)},{passive:false});
 addEventListener('dragover',e=>e.preventDefault());
 addEventListener('drop',async e=>{e.preventDefault();for(const f of e.dataTransfer.files)await add(f)});
 let dp=null;
