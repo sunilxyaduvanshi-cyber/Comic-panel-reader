@@ -1,0 +1,488 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Panel Reader</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#c8321f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Panel Reader">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+:root{--bg:#f3f1ec;--card:#fffdf9;--tx:#1b1a18;--mu:#77736b;--ac:#c8321f;--bd:#e1ddd3;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121211;--card:#1d1c1a;--tx:#f1eee8;--mu:#a09b90;--ac:#ff6a52;--bd:#302e2a;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#121211;--card:#1d1c1a;--tx:#f1eee8;--mu:#a09b90;--ac:#ff6a52;--bd:#302e2a;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px);height:100%}
+[hidden]{display:none!important}
+body{margin:0;min-height:100%;background:var(--bg);color:var(--tx);font:16px/1.45 "Trebuchet MS",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{padding:22px 18px 10px}
+h1{margin:0;font:900 30px/1 Impact,"Arial Black",system-ui,sans-serif;letter-spacing:.5px}
+header p{margin:6px 0 0;color:var(--mu);font-size:14px}
+#add{display:block;margin:14px 18px;padding:15px;text-align:center;background:var(--ac);color:#fff;border-radius:10px;font-weight:700;cursor:pointer}
+#file{display:none}
+#list{padding:0 18px 40px;display:grid;gap:10px}
+.it{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:13px 14px;display:flex;gap:10px;align-items:center;cursor:pointer}
+.it .t{flex:1;min-width:0}
+.it b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.it small{color:var(--mu)}
+.bar{height:4px;background:var(--bd);border-radius:2px;margin-top:7px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--ac)}
+.it button{background:none;border:0;color:var(--mu);font-size:20px;padding:6px 10px;cursor:pointer}
+.empty{color:var(--mu);text-align:center;padding:40px 10px}
+#rd{position:fixed;inset:0;background:#000;z-index:5;color:#fff;user-select:none;-webkit-user-select:none}
+#stage{position:absolute;inset:0;overflow:hidden;touch-action:pan-y}
+#pg{position:absolute;left:0;top:0;transform-origin:0 0;max-width:none;pointer-events:none;will-change:transform;backface-visibility:hidden}
+#top{position:absolute;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top,0px) + 8px) 8px 8px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:rgba(0,0,0,.78);transition:transform .25s}
+#top.h{transform:translateY(-110%)}
+#top button{background:#2a2a2a;color:#fff;border:0;border-radius:8px;padding:8px 9px;font-size:12px;white-space:nowrap;cursor:pointer}
+#top button.on{background:var(--ac);color:#fff}
+.mk{position:absolute;left:0;top:0;width:1px;height:1px;background:#000;pointer-events:none;transform-origin:0 0;will-change:transform}
+#ttl{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
+#pos{font-size:12px;color:#bbb;white-space:nowrap}
+#load{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 24px);transform:translateX(-50%);background:rgba(0,0,0,.8);padding:8px 14px;border-radius:20px;font-size:13px}
+#toast{position:fixed;left:14px;right:14px;bottom:calc(env(safe-area-inset-bottom,0px) + 20px);background:#222;color:#fff;padding:12px 14px;border-radius:10px;font-size:14px;z-index:9}
+html,body{overscroll-behavior:none}
+#stage{touch-action:none}
+#rd{-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+header{width:min(1064px,calc(100% - 36px));margin:0 auto;padding:26px 0 6px;box-sizing:border-box}
+#add{width:min(1064px,calc(100% - 36px));margin:14px auto;box-sizing:border-box}
+#inst{display:block;width:min(1064px,calc(100% - 36px));margin:0 auto 6px;background:none;border:1px solid var(--bd);color:var(--tx);border-radius:10px;padding:11px;font:inherit;cursor:pointer}
+#list{width:min(1064px,calc(100% - 36px));margin:0 auto;padding:0 0 40px;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:16px}
+.it{flex-direction:column;align-items:stretch;padding:0;overflow:hidden;position:relative;transition:transform .15s}
+.it:hover{transform:translateY(-3px)}
+.cv{aspect-ratio:2/3;background:var(--bd) center/cover no-repeat}
+.it .t{padding:10px 12px 12px;flex:none}
+.it button{position:absolute;top:6px;right:6px;background:rgba(0,0,0,.55);color:#fff;border-radius:50%;width:30px;height:30px;padding:0;font-size:14px}
+.empty{grid-column:1/-1}
+#menu{position:absolute;right:8px;top:calc(100% + 6px);background:#1b1b1b;border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:6px;min-width:190px;box-shadow:0 8px 30px rgba(0,0,0,.5)}
+.nv{position:absolute;top:50%;transform:translateY(-50%);width:44px;height:64px;border:0;border-radius:10px;background:rgba(0,0,0,.5);color:#fff;font-size:28px;cursor:pointer;opacity:0;transition:opacity .2s}
+#pv{left:10px}#nx{right:10px}
+@media (hover:hover){#rd:hover .nv{opacity:.7}.nv:hover{opacity:1!important}}
+</style>
+</head>
+<body>
+<header><h1>PANEL READER</h1><p>CBZ comics aur manga, panel-by-panel padho.</p></header>
+<label id="add" for="file">+ Comic jodo (CBZ / ZIP)</label>
+<button id="inst" hidden>📲 Home screen par app jaisa jodo</button>
+<input id="file" type="file" multiple>
+<div id="list"></div>
+
+<div id="rd" hidden>
+  <div id="stage"><img id="pg" alt=""><div class="mk"></div><div class="mk"></div><div class="mk"></div><div class="mk"></div></div>
+  <div id="top"><button id="back">←</button><span id="ttl"></span><span id="pos"></span><button id="fs">⛶</button><button id="mn">⚙</button><div id="menu" hidden><button id="gv"></button><button id="ov"></button><button id="dir"></button><button id="ai" hidden></button></div></div><button class="nv" id="pv">‹</button><button class="nv" id="nx">›</button>
+  <div id="load" hidden>Load ho raha hai…</div>
+</div>
+<div id="toast" hidden></div>
+
+<script src="jszip.min.js"></script>
+<script>
+const $=s=>document.querySelector(s);
+const S={rtl:false,gv:true,ov:true,ai:true};
+try{Object.assign(S,JSON.parse(localStorage.getItem('pr_s')||'{}'))}catch(e){}
+const saveS=()=>{try{localStorage.setItem('pr_s',JSON.stringify(S))}catch(e){}};
+let db=null,metas=[];const mem={};
+const tx=(st,m)=>db.transaction(st,m||'readonly').objectStore(st);
+const rq=r=>new Promise((a,b)=>{r.onsuccess=()=>a(r.result);r.onerror=()=>b(r.error)});
+async function init(){
+  try{
+    db=await new Promise((a,b)=>{const r=indexedDB.open('panelreader',1);
+      r.onupgradeneeded=()=>{r.result.createObjectStore('m',{keyPath:'id'});r.result.createObjectStore('f')};
+      r.onsuccess=()=>a(r.result);r.onerror=()=>b(r.error)});
+    metas=await rq(tx('m').getAll());
+  }catch(e){db=null}
+  renderLib();
+}
+const putMeta=async m=>{if(db)try{await rq(tx('m','readwrite').put(m))}catch(e){}};
+const getFile=async id=>{if(mem[id])return mem[id];if(db)try{return await rq(tx('f').get(id))}catch(e){}};
+let tt;function toast(t){const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(tt);tt=setTimeout(()=>e.hidden=true,4500)}
+const busy=v=>$('#load').hidden=!v;
+
+/* ---------- Library ---------- */
+function listPages(z){
+  return Object.values(z.files).filter(f=>!f.dir&&/\.(jpe?g|png|webp|gif|avif|bmp)$/i.test(f.name)&&!/__MACOSX|\/\./.test(f.name))
+    .sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));
+}
+$('#file').onchange=async e=>{const fs=[...e.target.files];e.target.value='';for(const f of fs)await add(f)};
+async function add(f){
+  const h=new Uint8Array(await f.slice(0,8).arrayBuffer());
+  const sig=String.fromCharCode(...h.slice(0,4));
+  if(sig==='Rar!'||(h[0]===0x37&&h[1]===0x7a)){
+    toast('Ye asli RAR/7z (CBR/CB7) file hai, browser me nahi khulti. Pehle ise 7-Zip se extract karke ZIP/CBZ bana lo, phir jodo.');return}
+  if(sig.slice(0,2)!=='PK'){toast('Ye CBZ/ZIP file nahi lagti: '+f.name);return}
+  try{
+    busy(true);
+    const z=await JSZip.loadAsync(f);const n=listPages(z).length;if(!n)throw 0;
+    let cv='';try{const u=URL.createObjectURL(await listPages(z)[0].async('blob')),im=new Image();im.src=u;await im.decode();const c=document.createElement('canvas'),k=Math.min(1,320/im.naturalWidth);c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);cv=c.toDataURL('image/jpeg',.7);URL.revokeObjectURL(u)}catch(e){}
+    const id=Date.now()+Math.random().toString(36).slice(2,6);
+    mem[id]=f;
+    if(db)try{await rq(tx('f','readwrite').put(f,id))}catch(e){}
+    const m={id,name:f.name.replace(/\.[^.]+$/,''),n,page:0,panel:0,cv};
+    metas.push(m);await putMeta(m);renderLib();
+  }catch(e){toast('File khul nahi payi: '+f.name)}
+  busy(false);
+}
+function renderLib(){
+  const L=$('#list');L.innerHTML='';
+  if(!metas.length){const d=document.createElement('div');d.className='empty';d.textContent='Abhi koi comic nahi hai. Upar “Comic jodo” dabao aur apni CBZ file chuno.';L.append(d);return}
+  metas.forEach(m=>{
+    const c=document.createElement('div');c.className='it';
+    const t=document.createElement('div');t.className='t';
+    const b=document.createElement('b');b.textContent=m.name;
+    const s=document.createElement('small');s.textContent='Page '+(m.page+1)+' / '+m.n;
+    const bar=document.createElement('div');bar.className='bar';bar.innerHTML='<i></i>';
+    bar.firstChild.style.width=Math.round((m.page+1)/m.n*100)+'%';
+    t.append(b,s,bar);
+    const x=document.createElement('button');x.textContent='✕';x.title='Hatao';
+    x.onclick=async ev=>{ev.stopPropagation();if(!confirm('“'+m.name+'” hataye?'))return;
+      metas=metas.filter(k=>k!==m);delete mem[m.id];
+      if(db)try{await rq(tx('m','readwrite').delete(m.id));await rq(tx('f','readwrite').delete(m.id))}catch(e){}
+      renderLib()};
+    c.onclick=()=>openC(m);
+    const cvd=document.createElement('div');cvd.className='cv';if(m.cv)cvd.style.backgroundImage='url('+m.cv+')';
+    c.append(cvd,t,x);L.append(c);
+  });
+}
+
+/* ---------- Panel detection (XY-cut on gutters) ---------- */
+function detect(img){
+  const NW=img.naturalWidth,NH=img.naturalHeight,sc=Math.min(1,1000/Math.max(NW,NH));
+  const w=Math.max(8,Math.round(NW*sc)),h=Math.max(8,Math.round(NH*sc));
+  const c=document.createElement('canvas');c.width=w;c.height=h;
+  const cx=c.getContext('2d',{willReadFrequently:true});cx.drawImage(img,0,0,w,h);
+  const d=cx.getImageData(0,0,w,h).data,g=new Uint8Array(w*h);
+  for(let i=0;i<w*h;i++)g[i]=(d[i*4]*77+d[i*4+1]*150+d[i*4+2]*29)>>8;
+  const bd=[];for(let i=0;i<w;i++)bd.push(g[i],g[(h-1)*w+i]);for(let j=0;j<h;j++)bd.push(g[j*w],g[j*w+w-1]);
+  bd.sort((a,b)=>a-b);const bg=bd[bd.length>>1],br=bg>170,gap=br?1:3,tol=br?30:12;
+  const segs=(f,n)=>{
+    const res=[];let st=-1,gs=-1;
+    for(let i=0;i<=n;i++){
+      const gut=i<n?f[i]:true;
+      if(!gut){if(st<0)st=i;gs=-1}
+      else if(st>=0){if(gs<0)gs=i;if(i-gs+1>=gap||i===n){res.push([st,gs]);st=-1;gs=-1}}
+    }
+    return res;
+  };
+  function run(X0,Y0,X1,Y1,loose){
+    const out=[];
+    (function rec(x0,y0,x1,y1,hf,dp){
+      const W=x1-x0,H=y1-y0;if(W<6||H<6)return;
+      const rs=new Float64Array(H),rsq=new Float64Array(H),cs=new Float64Array(W),csq=new Float64Array(W),rn=new Uint32Array(H),cn=new Uint32Array(W);
+      for(let a=0;a<H;a++){const o=(y0+a)*w+x0;for(let b=0;b<W;b++){const v=g[o+b];rs[a]+=v;rsq[a]+=v*v;cs[b]+=v;csq[b]+=v*v;if(Math.abs(v-bg)<=tol){rn[a]++;cn[b]++}}}
+      const rf=new Uint8Array(H),cf=new Uint8Array(W),th=br?.97:.92;
+      for(let a=0;a<H;a++){if(br||loose)rf[a]=rn[a]/W>=th?1:0;else{const m=rs[a]/W,sd=Math.sqrt(Math.max(0,rsq[a]/W-m*m));rf[a]=(sd<=6&&Math.abs(m-bg)<=28)?1:0}}
+      for(let b=0;b<W;b++){if(br||loose)cf[b]=cn[b]/H>=th?1:0;else{const m=cs[b]/H,sd=Math.sqrt(Math.max(0,csq[b]/H-m*m));cf[b]=(sd<=6&&Math.abs(m-bg)<=28)?1:0}}
+      if(dp<7)for(const k of(hf?[0,1]:[1,0])){
+        const s=k===0?segs(rf,H):segs(cf,W);
+        if(s.length>=2){
+          for(const[a,b]of s)k===0?rec(x0,y0+a,x1,y0+b,false,dp+1):rec(x0+a,y0,x0+b,y1,true,dp+1);
+          return;
+        }
+      }
+      let ya=0,yb=H-1,xa=0,xb=W-1;
+      while(ya<H&&rf[ya])ya++;while(yb>ya&&rf[yb])yb--;
+      while(xa<W&&cf[xa])xa++;while(xb>xa&&cf[xb])xb--;
+      if(ya>=H||xa>=W)return;
+      const pw=xb-xa+1,ph=yb-ya+1;
+      if(pw*ph<w*h*.015||pw<w*.08||ph<h*.05)return;
+      out.push({x:x0+xa,y:y0+ya,w:pw,h:ph});
+    })(X0,Y0,X1,Y1,true,0);
+    return out;
+  }
+  let L=run(0,0,w,h,false);
+  if(!br){
+    const R=[];
+    for(const p of L){
+      const ar=p.w*p.h/(w*h);
+      if(ar>.2&&ar<.7){const sub=run(p.x,p.y,p.x+p.w,p.y+p.h,true);if(sub.length>=2){R.push(...sub);continue}}
+      R.push(p);
+    }
+    L=R;
+  }
+  if(L.length<2)L=ccPanels(g,w,h,bg,tol);
+  if(L.length<2)return [{x:0,y:0,w:NW,h:NH}];
+  L=L.concat(capBlocks(g,w,h,bg,tol,L));
+  let rem=L.map(p=>({x:p.x/sc,y:p.y/sc,w:p.w/sc,h:p.h/sc})).sort((a,b)=>a.y-b.y||a.x-b.x);
+  const res=[];
+  while(rem.length){
+    const f=rem[0],row=rem.filter(r=>r.y<f.y+f.h*.4);
+    row.sort((a,b)=>S.rtl?b.x-a.x:a.x-b.x);res.push(...row);
+    rem=rem.filter(r=>!row.includes(r));
+  }
+  return res;
+}
+function boxF(m,w,h,r,all){
+  const t=new Uint8Array(w*h),o=new Uint8Array(w*h),P=new Int32Array(Math.max(w,h)+1);
+  for(let y=0;y<h;y++){P[0]=0;for(let x=0;x<w;x++)P[x+1]=P[x]+m[y*w+x];
+    for(let x=0;x<w;x++){const a=Math.max(0,x-r),b=Math.min(w-1,x+r),c=P[b+1]-P[a];t[y*w+x]=all?(c===(b-a+1)?1:0):(c>0?1:0)}}
+  for(let x=0;x<w;x++){P[0]=0;for(let y=0;y<h;y++)P[y+1]=P[y]+t[y*w+x];
+    for(let y=0;y<h;y++){const a=Math.max(0,y-r),b=Math.min(h-1,y+r),c=P[b+1]-P[a];o[y*w+x]=all?(c===(b-a+1)?1:0):(c>0?1:0)}}
+  return o;
+}
+function comps(m,w,h){
+  const N=w*h,vis=new Uint8Array(N),stk=new Int32Array(N),res=[];
+  for(let s=0;s<N;s++){
+    if(!m[s]||vis[s])continue;
+    let sp=0,x0=w,y0=h,x1=0,y1=0;vis[s]=1;stk[sp++]=s;
+    while(sp){const i=stk[--sp],x=i%w,y=(i/w)|0;
+      if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;
+      for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const X=x+dx,Y=y+dy;if(X<0||Y<0||X>=w||Y>=h)continue;const j=Y*w+X;if(m[j]&&!vis[j]){vis[j]=1;stk[sp++]=j}}}
+    res.push({x:x0,y:y0,w:x1-x0+1,h:y1-y0+1});
+  }
+  return res;
+}
+function ccPanels(g,w,h,bg,tol){
+  const N=w*h,out=new Uint8Array(N),stk=new Int32Array(N);let sp=0;
+  const push=i=>{if(!out[i]&&Math.abs(g[i]-bg)<=tol){out[i]=1;stk[sp++]=i}};
+  for(let x=0;x<w;x++){push(x);push((h-1)*w+x)}
+  for(let y=0;y<h;y++){push(y*w);push(y*w+w-1)}
+  while(sp){const i=stk[--sp],x=i%w;if(x>0)push(i-1);if(x<w-1)push(i+1);if(i>=w)push(i-w);if(i<N-w)push(i+w)}
+  let fg=new Uint8Array(N);for(let i=0;i<N;i++)fg[i]=out[i]?0:1;
+  fg=boxF(boxF(fg,w,h,2,true),w,h,2,false);
+  return comps(fg,w,h).filter(c=>c.w*c.h>=w*h*.008&&c.w>=w*.06&&c.h>=h*.025);
+}
+function capBlocks(g,w,h,bg,tol,L){
+  const N=w*h,m=new Uint8Array(N);
+  for(let i=0;i<N;i++)m[i]=Math.abs(g[i]-bg)>tol?1:0;
+  for(const p of L){const ya=Math.max(0,Math.floor(p.y)-4),yb=Math.min(h,Math.ceil(p.y+p.h)+4),xa=Math.max(0,Math.floor(p.x)-4),xb=Math.min(w,Math.ceil(p.x+p.w)+4);for(let y=ya;y<yb;y++)m.fill(0,y*w+xa,y*w+xb)}
+  const dm=boxF(m,w,h,9,false);
+  return comps(dm,w,h).map(c=>({x:c.x+9,y:c.y+9,w:c.w-18,h:c.h-18})).filter(c=>c.w>=w*.06&&c.h>=h*.02&&c.w*c.h>=w*h*.004);
+}
+function detectOld(img){
+  const NW=img.naturalWidth,NH=img.naturalHeight;
+  const sc=Math.min(1,600/Math.max(NW,NH));
+  const w=Math.max(8,Math.round(NW*sc)),h=Math.max(8,Math.round(NH*sc));
+  const c=document.createElement('canvas');c.width=w;c.height=h;
+  const cx=c.getContext('2d',{willReadFrequently:true});cx.drawImage(img,0,0,w,h);
+  const d=cx.getImageData(0,0,w,h).data,g=new Uint8Array(w*h);
+  for(let i=0;i<w*h;i++)g[i]=(d[i*4]*77+d[i*4+1]*150+d[i*4+2]*29)>>8;
+  const bd=[];for(let i=0;i<w;i++)bd.push(g[i],g[(h-1)*w+i]);for(let j=0;j<h;j++)bd.push(g[j*w],g[j*w+w-1]);
+  bd.sort((a,b)=>a-b);const bg=bd[bd.length>>1];
+  const gx=Math.max(2,Math.round(w*.005)),gy=Math.max(2,Math.round(h*.005));
+  const segs=(f,n,gap)=>{
+    const res=[];let st=-1,gs=-1;
+    for(let i=0;i<=n;i++){
+      const gut=i<n?f[i]:true;
+      if(!gut){if(st<0)st=i;gs=-1}
+      else if(st>=0){if(gs<0)gs=i;if(i-gs+1>=gap||i===n){res.push([st,gs]);st=-1;gs=-1}}
+    }
+    return res;
+  };
+  const out=[];
+  (function rec(x0,y0,x1,y1,hf,dp){
+    const W=x1-x0,H=y1-y0;if(W<6||H<6)return;
+    const rs=new Float64Array(H),rsq=new Float64Array(H),cs=new Float64Array(W),csq=new Float64Array(W);
+    for(let a=0;a<H;a++){const o=(y0+a)*w+x0;for(let b=0;b<W;b++){const v=g[o+b];rs[a]+=v;rsq[a]+=v*v;cs[b]+=v;csq[b]+=v*v}}
+    const rf=new Uint8Array(H),cf=new Uint8Array(W);
+    for(let a=0;a<H;a++){const m=rs[a]/W,sd=Math.sqrt(Math.max(0,rsq[a]/W-m*m));rf[a]=(sd<=6&&Math.abs(m-bg)<=28)?1:0}
+    for(let b=0;b<W;b++){const m=cs[b]/H,sd=Math.sqrt(Math.max(0,csq[b]/H-m*m));cf[b]=(sd<=6&&Math.abs(m-bg)<=28)?1:0}
+    if(dp<7)for(const k of(hf?[0,1]:[1,0])){
+      const s=k===0?segs(rf,H,gy):segs(cf,W,gx);
+      if(s.length>=2){
+        const list=(k===1&&S.rtl)?s.slice().reverse():s;
+        for(const[a,b]of list)k===0?rec(x0,y0+a,x1,y0+b,false,dp+1):rec(x0+a,y0,x0+b,y1,true,dp+1);
+        return;
+      }
+    }
+    let ya=0,yb=H-1,xa=0,xb=W-1;
+    while(ya<H&&rf[ya])ya++;while(yb>ya&&rf[yb])yb--;
+    while(xa<W&&cf[xa])xa++;while(xb>xa&&cf[xb])xb--;
+    if(ya>=H||xa>=W)return;
+    const pw=xb-xa+1,ph=yb-ya+1;
+    if(pw*ph<w*h*.015||pw<w*.08||ph<h*.05)return;
+    out.push({x:(x0+xa)/sc,y:(y0+ya)/sc,w:pw/sc,h:ph/sc});
+  })(0,0,w,h,true,0);
+  return out.length>=2?out:[{x:0,y:0,w:NW,h:NH}];
+}
+
+/* ---------- Reader ---------- */
+const img=$('#pg'),stage=$('#stage');
+let Z,pgs=[],idx=0,pi=0,panels=[],cur=null,urls={},pc={},V={tx:0,ty:0,s:1},tempOv=false,tapT=0;
+async function pageUrl(i){
+  if(!urls[i])urls[i]=URL.createObjectURL(await pgs[i].async('blob'));
+  return urls[i];
+}
+async function openC(m){
+  cur=m;$('#rd').hidden=false;$('#ttl').textContent=m.name;busy(true);labels();
+  try{
+    const f=await getFile(m.id);if(!f)throw 0;
+    Z=await JSZip.loadAsync(f);pgs=listPages(Z);urls={};pc={};img.dataset.i='';
+    await go(Math.min(m.page||0,pgs.length-1),m.panel||0);
+  }catch(e){toast('Comic khul nahi payi.');closeR()}
+  busy(false);
+}
+function closeR(){
+  Object.values(urls).forEach(u=>URL.revokeObjectURL(u));urls={};img.removeAttribute('src');
+  $('#rd').hidden=true;renderLib();
+}
+async function go(i,p){
+  busy(true);
+  const u=await pageUrl(i);
+  if(img.dataset.i!==String(i)){img.src=u;img.dataset.i=String(i);try{await img.decode()}catch(e){}}
+  idx=i;tempOv=false;img.style.width=img.naturalWidth+'px';
+  const ua=useAI(),key=i+(S.rtl?'r':'l')+(ua?'a':'j');
+  if(!pc[key]){let a=null;if(ua){a=aiPanels(await aiDetect(i));if(!a&&!aiWarned){aiWarned=true;toast('AI se panel nahi mile, normal detection use ho rahi hai.')}else if(a&&!aiOkShown){aiOkShown=true;toast('AI panel detection chal raha hai.')}}pc[key]=a||detect(img)}
+  panels=pc[key];
+  const[lo,hi]=rng();pi=p==='last'?hi:Math.max(lo,Math.min(p||0,hi));
+  view(false);busy(false);save();
+  if(i+1<pgs.length)pageUrl(i+1).catch(()=>{});
+}
+const rng=()=>(S.gv&&S.ov)?[-1,panels.length]:[0,panels.length-1];
+function view(anim){
+  const nw=img.naturalWidth,nh=img.naturalHeight,p=(S.gv&&!tempOv&&pi>=0&&pi<panels.length)?panels[pi]:{x:0,y:0,w:nw,h:nh},pad=(S.gv&&!tempOv&&pi>=0&&pi<panels.length)?8:0;
+  const x0=Math.max(0,p.x-pad),y0=Math.max(0,p.y-pad),x1=Math.min(nw,p.x+p.w+pad),y1=Math.min(nh,p.y+p.h+pad);
+  const r={x:x0,y:y0,w:x1-x0,h:y1-y0};
+  const vw=stage.clientWidth,vh=stage.clientHeight,s=Math.min(vw/r.w,vh/r.h)*.97;
+  V={tx:vw/2-(r.x+r.w/2)*s,ty:vh/2-(r.y+r.h/2)*s,s:s};
+  const T='.5s cubic-bezier(.4,0,.2,1)';
+  img.style.transition=anim?'transform '+T:'none';
+  const hx=(vw-r.w*s)/2,hy=(vh-r.h*s)/2,hw=r.w*s,hh=r.h*s,B=6000;
+  const R=[[-B,-B,vw+2*B,B+hy],[-B,hy+hh,vw+2*B,B+vh],[-B,hy,B+hx,hh],[hx+hw,hy,B+vw,hh]];
+  document.querySelectorAll('.mk').forEach((el,i)=>{const q=R[i];el.style.transition=anim?'transform '+T:'none';el.style.transform='translate3d('+q[0]+'px,'+q[1]+'px,0) scale('+Math.max(q[2],0)+','+Math.max(q[3],0)+')'});
+  img.style.transform='translate3d('+(vw/2-(r.x+r.w/2)*s)+'px,'+(vh/2-(r.y+r.h/2)*s)+'px,0) scale('+s+')';
+  $('#pos').textContent=(idx+1)+'/'+pgs.length+(S.gv?(tempOv?' · Pura page':pi<0?' · Page shuru':pi>=panels.length?' · Page khatam':' · '+(pi+1)+'/'+panels.length):'');
+}
+function save(){if(!cur)return;cur.page=idx;cur.panel=pi;putMeta(cur)}
+function step(d){
+  tempOv=false;
+  const[lo,hi]=rng();
+  if(S.gv){const n=pi+d;if(n>=lo&&n<=hi){pi=n;view(true);save();return}}
+  const ni=idx+d;
+  if(ni<0||ni>=pgs.length){toast(d>0?'Ye aakhri page hai.':'Ye pehla page hai.');return}
+  go(ni,d>0?lo:'last');
+}
+function labels(){
+  $('#gv').textContent='Guided: '+(S.gv?'ON':'OFF');$('#gv').className=S.gv?'on':'';
+  $('#ov').textContent='Full page: '+(S.ov?'ON':'OFF');$('#ov').className=S.ov?'on':'';
+  if(window.AndroidAI){$('#ai').hidden=false;$('#ai').textContent='AI: '+(S.ai?'ON':'OFF');$('#ai').className=S.ai?'on':''}
+  $('#dir').textContent=S.rtl?'Manga ←':'Comic →';
+}
+$('#gv').onclick=()=>{S.gv=!S.gv;saveS();labels();const[lo,hi]=rng();pi=Math.max(lo,Math.min(pi,hi));view(true)};
+$('#ov').onclick=()=>{S.ov=!S.ov;saveS();labels();const[lo,hi]=rng();pi=Math.max(lo,Math.min(pi,hi));view(true)};
+$('#dir').onclick=()=>{S.rtl=!S.rtl;saveS();labels();go(idx,0)};
+$('#ai').onclick=()=>{S.ai=!S.ai;saveS();labels();go(idx,0)};
+$('#back').onclick=closeR;
+$('#mn').onclick=e=>{e.stopPropagation();$('#menu').hidden=!$('#menu').hidden};
+stage.addEventListener('pointerdown',()=>{$('#menu').hidden=true});
+$('#pv').onclick=()=>step(S.rtl?1:-1);$('#nx').onclick=()=>step(S.rtl?-1:1);
+const FSE=document.documentElement;
+if(!FSE.requestFullscreen)$('#fs').hidden=true;
+$('#fs').onclick=()=>{try{document.fullscreenElement?document.exitFullscreen():FSE.requestFullscreen()}catch(e){}};
+let sx=0,sy=0,st=0;
+stage.addEventListener('pointerdown',e=>{sx=e.clientX;sy=e.clientY;st=Date.now()});
+stage.addEventListener('pointerup',e=>{
+  const dx=e.clientX-sx,dy=e.clientY-sy;
+  if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)){step((dx<0)!==S.rtl?1:-1);return}
+  if(Math.abs(dx)<12&&Math.abs(dy)<12&&Date.now()-st<500){
+    const X=e.clientX,Y=e.clientY;
+    if(tapT){clearTimeout(tapT);tapT=0;dbl(X,Y);return}
+    const f=X/stage.clientWidth;
+    tapT=setTimeout(()=>{tapT=0;if(f<.33)step(S.rtl?1:-1);else if(f>.67)step(S.rtl?-1:1);else $('#top').classList.toggle('h')},270);
+  }
+});
+let nid=0,aiWarned=false,aiOkShown=false;const NP={};
+function useAI(){return !!window.AndroidAI&&S.ai}
+function aiDetect(i){
+  return new Promise(async res=>{
+    try{
+      const blob=await pgs[i].async('blob');
+      const b64=await new Promise((a,b)=>{const r=new FileReader();r.onload=()=>a(String(r.result).split(',')[1]);r.onerror=b;r.readAsDataURL(blob)});
+      const id='n'+(++nid);
+      const t=setTimeout(()=>{delete NP[id];res(null)},25000);
+      NP[id]=j=>{clearTimeout(t);delete NP[id];res(j)};
+      window.AndroidAI.detect(id,b64);
+    }catch(e){res(null)}
+  });
+}
+window.onNative=(id,json)=>{const f=NP[id];if(f){let j=null;try{j=JSON.parse(json)}catch(e){}f(j)}};
+function aiPanels(j){
+  if(!j||!j.panels||j.panels.length<2||!j.w||!j.h)return null;
+  const NW=img.naturalWidth,NH=img.naturalHeight,sx=NW/j.w,sy=NH/j.h,out=[];
+  for(const p of j.panels){
+    const x=p[0]*sx,y=p[1]*sy,w=(p[2]-p[0])*sx,h=(p[3]-p[1])*sy;
+    if(w>NW*.05&&h>NH*.03&&x>=-5&&y>=-5&&x+w<=NW*1.02&&y+h<=NH*1.02)out.push({x:Math.max(0,x),y:Math.max(0,y),w,h});
+  }
+  return out.length>=2?orderRects(out):null;
+}
+const iou=(a,b)=>{const x=Math.max(0,Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x)),y=Math.max(0,Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y)),i=x*y;return i/(a.w*a.h+b.w*b.h-i)};
+function orderRects(a){let rem=a.slice().sort((p,q)=>p.y-q.y||p.x-q.x);const res=[];while(rem.length){const f=rem[0],row=rem.filter(r=>r.y<f.y+f.h*.4);row.sort((p,q)=>S.rtl?q.x-p.x:p.x-q.x);res.push(...row);rem=rem.filter(r=>!row.includes(r))}return res}
+function regionAt(nx,ny){
+  const NW=img.naturalWidth,NH=img.naturalHeight,sc=Math.min(1,1000/Math.max(NW,NH));
+  const w=Math.max(8,Math.round(NW*sc)),h=Math.max(8,Math.round(NH*sc)),N=w*h;
+  const c=document.createElement('canvas');c.width=w;c.height=h;
+  const cx=c.getContext('2d',{willReadFrequently:true});cx.drawImage(img,0,0,w,h);
+  const d=cx.getImageData(0,0,w,h).data,g=new Uint8Array(N);
+  for(let i=0;i<N;i++)g[i]=(d[i*4]*77+d[i*4+1]*150+d[i*4+2]*29)>>8;
+  const bd=[];for(let i=0;i<w;i++)bd.push(g[i],g[(h-1)*w+i]);for(let j=0;j<h;j++)bd.push(g[j*w],g[j*w+w-1]);
+  bd.sort((a,b)=>a-b);const bg=bd[bd.length>>1],tol=bg>170?30:12;
+  const out=new Uint8Array(N),stk=new Int32Array(N);let sp=0;
+  const push=i=>{if(!out[i]&&Math.abs(g[i]-bg)<=tol){out[i]=1;stk[sp++]=i}};
+  for(let x=0;x<w;x++){push(x);push((h-1)*w+x)}
+  for(let y=0;y<h;y++){push(y*w);push(y*w+w-1)}
+  while(sp){const i=stk[--sp],x=i%w;if(x>0)push(i-1);if(x<w-1)push(i+1);if(i>=w)push(i-w);if(i<N-w)push(i+w)}
+  const sx=Math.min(w-1,Math.max(0,Math.round(nx*sc))),sy=Math.min(h-1,Math.max(0,Math.round(ny*sc)));let st=-1;
+  for(let r=0;r<=60&&st<0;r++){
+    for(let y=sy-r;y<=sy+r&&st<0;y++)for(let x=sx-r;x<=sx+r;x++){
+      if(x<0||y<0||x>=w||y>=h)continue;
+      if(r>0&&Math.abs(x-sx)<r&&Math.abs(y-sy)<r)continue;
+      if(!out[y*w+x]){st=y*w+x;break}
+    }
+  }
+  if(st<0)return null;
+  const vis=new Uint8Array(N);sp=0;vis[st]=1;stk[sp++]=st;
+  let x0=w,y0=h,x1=0,y1=0;
+  while(sp){
+    const i=stk[--sp],x=i%w,y=(i/w)|0;
+    if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;
+    for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
+      const X=x+dx,Y=y+dy;if(X<0||Y<0||X>=w||Y>=h)continue;
+      const j=Y*w+X;if(!vis[j]&&!out[j]){vis[j]=1;stk[sp++]=j}
+    }
+  }
+  return {x:x0/sc,y:y0/sc,w:(x1-x0+1)/sc,h:(y1-y0+1)/sc};
+}
+function dbl(X,Y){
+  if(!S.gv){toast('Double tap ke liye Guided ON karo.');return}
+  const NW=img.naturalWidth,NH=img.naturalHeight;
+  const whole=panels.length===1&&panels[0].w*panels[0].h>.85*NW*NH;
+  if(!tempOv&&pi>=0&&pi<panels.length&&!whole){tempOv=true;view(true);return}
+  const nx=(X-V.tx)/V.s,ny=(Y-V.ty)/V.s;
+  if(nx<0||ny<0||nx>NW||ny>NH)return;
+  let r=null;try{r=regionAt(nx,ny)}catch(e){}
+  const a=r?r.w*r.h/(NW*NH):0;
+  if(!r||a>.85||a<.03){const fw=NW*.6,fh=NH*.4;r={x:Math.max(0,Math.min(NW-fw,nx-fw/2)),y:Math.max(0,Math.min(NH-fh,ny-fh/2)),w:fw,h:fh}}
+  let k=panels.findIndex(p=>iou(p,r)>.6);
+  if(k<0){
+    if(whole)panels.length=0;
+    panels.push(r);const o=orderRects(panels);panels.splice(0,panels.length,...o);k=panels.indexOf(r);
+  }
+  pi=k;tempOv=false;view(true);save();
+}
+addEventListener('keydown',e=>{
+  if($('#rd').hidden)return;
+  if(e.key==='ArrowRight')step(S.rtl?-1:1);
+  else if(e.key==='ArrowLeft')step(S.rtl?1:-1);
+  else if(e.key==='Escape')closeR();
+  else if(e.key===' '||e.key==='PageDown'){e.preventDefault();step(1)}
+  else if(e.key==='PageUp'){e.preventDefault();step(-1)}
+  else if(e.key==='f')$('#fs').click();
+  else if(e.key==='g')$('#gv').click();
+});
+addEventListener('resize',()=>{if(!$('#rd').hidden&&panels.length)view(false)});
+let wl=0;
+stage.addEventListener('wheel',e=>{e.preventDefault();const n=Date.now();if(n-wl<450)return;wl=n;step(e.deltaY>0?1:-1)},{passive:false});
+addEventListener('dragover',e=>e.preventDefault());
+addEventListener('drop',async e=>{e.preventDefault();for(const f of e.dataTransfer.files)await add(f)});
+let dp=null;
+const isSA=matchMedia('(display-mode: standalone)').matches||navigator.standalone||!!window.AndroidAI;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();dp=e;if(!isSA)$('#inst').hidden=false});
+if(!isSA&&/iphone|ipad|ipod|macintosh/i.test(navigator.userAgent)&&'ontouchend' in document)$('#inst').hidden=false;
+$('#inst').onclick=()=>{if(dp){dp.prompt();dp=null;$('#inst').hidden=true}else toast('iPhone/iPad: Safari me Share dabao, phir “Add to Home Screen” chuno.')};
+init();
+if('serviceWorker' in navigator&&location.protocol==='https:'){try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}}
+</script>
+</body>
+</html>
